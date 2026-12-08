@@ -30,12 +30,22 @@ class Database
         return $result->fetch_all(MYSQLI_ASSOC);
     }
 
-    public function insertUser($nama, $email)
+    
+    public function insertUser($nama, $email, $password)
     {
-        $stmt = $this->conn->prepare("INSERT INTO users (nama, email) VALUES (?, ?)");
-        $stmt->bind_param("ss", $nama, $email);
+        $hash = password_hash($password, PASSWORD_DEFAULT);
+        $role = "user";
+
+        $stmt = $this->conn->prepare(
+            "INSERT INTO users (nama, email, password_hash, role)
+            VALUES (?, ?, ?, ?)"
+        );
+
+        $stmt->bind_param("ssss", $nama, $email, $hash, $role);
+
         return $stmt->execute();
     }
+
 
     public function deleteUser($id)
     {
@@ -87,6 +97,39 @@ class Database
         $stmt = $this->conn->prepare("DELETE FROM artikel WHERE id = ?");
         $stmt->bind_param("i", $id);
         return $stmt->execute();
+    }
+
+    /* ---------- AUTENTIKASI (Praktikum 11) ---------- */
+    public function findUserByEmail($email)
+    {
+        $stmt = $this->conn->prepare(
+            "SELECT id, nama, email, password_hash, role
+             FROM users WHERE email = ? LIMIT 1"
+        );
+        $stmt->bind_param("s", $email);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        return $result->fetch_assoc() ?: null;
+    }
+
+    public function registerUser($nama, $email, $passwordHash)
+    {
+        $role = "user"; // role selalu 'user' untuk registrasi publik
+        $stmt = $this->conn->prepare(
+            "INSERT INTO users (nama, email, password_hash, role)
+             VALUES (?, ?, ?, ?)"
+        );
+        $stmt->bind_param("ssss", $nama, $email, $passwordHash, $role);
+        return $stmt->execute();
+    }
+
+    // Untuk halaman admin (pengayaan role)
+    public function getAllUsersWithRole()
+    {
+        $result = $this->conn->query(
+            "SELECT id, nama, email, role FROM users ORDER BY id DESC"
+        );
+        return $result->fetch_all(MYSQLI_ASSOC);
     }
 
     public function close() { $this->conn->close(); }
